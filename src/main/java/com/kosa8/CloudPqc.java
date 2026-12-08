@@ -1,7 +1,9 @@
 package com.kosa8;
 
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -19,6 +21,22 @@ import java.util.Set;
 public final class CloudPqc {
   /** The states a job ends in. */
   public static final Set<String> DONE = Set.of("done", "failed", "cancelled");
+
+  /** Where a post-quantum service is paid for: {@code CHECKOUT_BASE + item}. */
+  public static final String CHECKOUT_BASE = "https://app.kosa8.com/pay/service/";
+
+  /** Where the Enterprise service starts: a call with kosa8's people. */
+  public static final String ENTERPRISE_URL = "https://cal.com/kosa8/30min";
+
+  /** item, name, kind of each post-quantum service; prices are at https://kosa8.com/pricing/#pq-services. */
+  private static final String[][] SERVICES = {
+    {"pq_review", "Readiness Review (up to 10 repositories)", "one_time"},
+    {"pq_review_large", "Readiness Review (up to 50 repositories)", "one_time"},
+    {"pq_essentials", "Essentials retainer", "monthly"},
+    {"pq_growth", "Growth retainer (3-month minimum)", "monthly"},
+    {"pq_fix_pack", "5 extra fix pull requests", "one_time"},
+    {"enterprise", "Enterprise", "contact"},
+  };
 
   private final Kosa8Cloud cloud;
 
@@ -158,4 +176,43 @@ public final class CloudPqc {
     }
     return verify(Kosa8Cloud.obj(report.get("content")), Kosa8Cloud.obj(report.get("signature")));
   }
+
+  /**
+   * kosa8's post-quantum services, fresh maps each call: [{item, name, kind}], kind one_time, monthly or contact.
+   * No network. No prices here; they are at https://kosa8.com/pricing/#pq-services.
+   */
+  public List<Map<String, Object>> services() {
+    List<Map<String, Object>> out = new ArrayList<>();
+    for (String[] s : SERVICES) {
+      Map<String, Object> m = new LinkedHashMap<>();
+      m.put("item", s[0]);
+      m.put("name", s[1]);
+      m.put("kind", s[2]);
+      out.add(m);
+    }
+    return out;
+  }
+
+  /** The page that pays for one service, with no code or email; see {@link #checkoutUrl(String, String, String)}. */
+  public String checkoutUrl(String item) { return checkoutUrl(item, null, null); }
+
+  /**
+   * The page that pays for one post-quantum service, with no network call: {@code CHECKOUT_BASE + item}, with code
+   * (a discount or referral code) and email as URL-encoded query parameters when not null or empty. "enterprise"
+   * answers {@link #ENTERPRISE_URL}. An item not in {@link #services()} throws IllegalArgumentException.
+   */
+  public String checkoutUrl(String item, String code, String email) {
+    List<String> items = new ArrayList<>();
+    for (String[] s : SERVICES) items.add(s[0]);
+    if (item == null || !items.contains(item)) {
+      throw new IllegalArgumentException("unknown post-quantum service \"" + item + "\"; it is one of " + String.join(", ", items));
+    }
+    if (item.equals("enterprise")) return ENTERPRISE_URL;
+    List<String> q = new ArrayList<>();
+    if (code != null && !code.isEmpty()) q.add("code=" + enc(code));
+    if (email != null && !email.isEmpty()) q.add("email=" + enc(email));
+    return CHECKOUT_BASE + item + (q.isEmpty() ? "" : "?" + String.join("&", q));
+  }
+
+  private static String enc(String v) { return URLEncoder.encode(v, StandardCharsets.UTF_8).replace("+", "%20"); }
 }

@@ -130,4 +130,26 @@ public final class CloudPqcTest extends ClientTest {
       raises(Kosa8Exception.TimeoutException.class, () -> p.waitFor("pqc_1", Duration.ZERO, Duration.ofSeconds(1)));
     }
   }
+
+  public void testPqcServicesAndCheckoutUrlSendNothing() throws Exception {
+    try (CloudTest.Stub stub = new CloudTest.Stub(s -> ok(m()))) {
+      CloudPqc p = stub.cloud().pqc();
+      List<Map<String, Object>> svc = p.services();
+      List<Object> items = new ArrayList<>();
+      for (Map<String, Object> x : svc) items.add(x.get("item"));
+      eq(List.of("pq_review", "pq_review_large", "pq_essentials", "pq_growth", "pq_fix_pack", "enterprise"), items, "items");
+      eq(m("item", "pq_review", "name", "Readiness Review (up to 10 repositories)", "kind", "one_time"), svc.get(0), "first");
+      eq("monthly", svc.get(3).get("kind"), "growth kind");
+      eq("contact", svc.get(5).get("kind"), "enterprise kind");
+      svc.get(0).put("item", "changed");
+      eq("pq_review", p.services().get(0).get("item"), "fresh maps");
+      eq("https://app.kosa8.com/pay/service/pq_review", p.checkoutUrl("pq_review"), "plain");
+      eq("https://app.kosa8.com/pay/service/pq_growth?code=SPRING%2025&email=a%2Bb%40acme.com",
+          p.checkoutUrl("pq_growth", "SPRING 25", "a+b@acme.com"), "encoded");
+      eq("https://app.kosa8.com/pay/service/pq_fix_pack?email=x%40y.io", p.checkoutUrl("pq_fix_pack", "", "x@y.io"), "email only");
+      eq("https://cal.com/kosa8/30min", p.checkoutUrl("enterprise", "X", null), "enterprise");
+      for (String bad : new String[] {"nope", "", "PQ_REVIEW", null}) raises(IllegalArgumentException.class, () -> p.checkoutUrl(bad));
+      eq(0, stub.seen.size(), "nothing sent");
+    }
+  }
 }
