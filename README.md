@@ -206,6 +206,35 @@ An agent never approves its own action: `bots().enable`, `bots().resumeAll` and 
 person's key and otherwise throw `Kosa8Exception.HumanApprovalRequiredException`. A person approves in the web app, the
 desktop app, the CLI or Slack. `bots().pauseAll()` stops everything.
 
+### Post-quantum cryptography
+
+`cloud.pqc()` scans a repository of the org's connected GitHub in a fresh sandbox (static checks, no AI), probes live
+TLS endpoints for hybrid X25519MLKEM768, runs the pq-* AI agents you pick (a read-only answer or a draft pull request
+each) and writes a report signed with Ed25519 and ML-DSA-65 (FIPS 204).
+
+```java
+CloudPqc pqc = cloud.pqc();
+Map<String, Object> job = pqc.scan("acme/api", "main", List.of("api.acme.com"), List.of("pq-inventory"));
+job = pqc.waitFor((String) job.get("id"), Duration.ofMinutes(30)); // TimeoutException past 30 min
+String md = pqc.report((String) job.get("id"));                     // the signed report as Markdown
+Map<String, Object> check = pqc.verify((Map<String, ?>) job.get("report")); // valid: both signatures
+
+// Every option, with a gate for CI:
+pqc.scan(new CloudOptions.PqcScan().repo("acme/api").checks(List.of("go_version")).minScore(70).failOnFail(true));
+
+Map<String, Object> att = pqc.attest();      // what kosa8 observed for the org, valid 30 days
+Map<String, Object> posture = pqc.posture(); // each running sandbox, agent key, latest attestation
+```
+
+Also `catalog()` (the checks and agents), `scanRepos(repos, options)` (several repositories as one program with a
+combined report), `program(id)`, `jobs()`, `job(id)`, `cancel(id)`, `attestations()`, `attestation(id)`,
+`attestationReport(id)`, `share(id)` / `unshare(id)` (a public link, admin) and `key()` (the public keys, to check a
+report offline).
+
+Reports and attestations are self-assessments with evidence, not certifications: no body certifies an application as
+post-quantum. For expert help planning or carrying out a migration, see
+[kosa8.com/post-quantum-migration](https://kosa8.com/post-quantum-migration).
+
 ### Functions
 
 ```java

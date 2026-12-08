@@ -65,6 +65,7 @@ public final class Kosa8Cloud {
   private final CloudGitHub github = new CloudGitHub(this);
   private final CloudBots bots = new CloudBots(this);
   private final CloudApprovals approvals = new CloudApprovals(this);
+  private final CloudPqc pqc = new CloudPqc(this);
 
   private Kosa8Cloud(String key, String baseUrl, Duration timeout, RetryPolicy retry, java.util.function.Consumer<Duration> sleeper) {
     this.key = key;
@@ -241,6 +242,9 @@ public final class Kosa8Cloud {
 
   /** Bot actions waiting for a person's decision (approve or reject only with a person's key). */
   public CloudApprovals approvals() { return approvals; }
+
+  /** Post-quantum cryptography: scans, signed reports, attestations, posture, verify. */
+  public CloudPqc pqc() { return pqc; }
 
   /**
    * A preview's custom domains by its preview id (from {@link CloudPreview}); the same as

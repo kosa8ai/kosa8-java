@@ -932,6 +932,68 @@ public final class CloudOptions {
     }
   }
 
+  /**
+   * {@link CloudPqc#scan(PqcScan)} and {@link CloudPqc#scanRepos}: {@code new CloudOptions.PqcScan().repo("acme/api")
+   * .endpoints(java.util.List.of("api.acme.com")).agents(java.util.List.of("pq-inventory")).minScore(70)}.
+   */
+  public static final class PqcScan {
+    String repo;
+    String ref;
+    java.util.List<String> endpoints;
+    java.util.List<String> checks;
+    java.util.List<String> agents;
+    String agent;
+    Boolean validate;
+    Integer minScore;
+    boolean failOnFail;
+    java.util.List<String> require;
+
+    /** owner/name (or a github.com URL) of a repository the org's GitHub connection reaches. */
+    public PqcScan repo(String v) { repo = v; return this; }
+    /** A branch, tag or commit; null is the default branch. */
+    public PqcScan ref(String v) { ref = v; return this; }
+    /** Host or host:port names whose live TLS handshake is probed, e.g. api.example.com. */
+    public PqcScan endpoints(java.util.List<String> v) { endpoints = v; return this; }
+    /** Check ids from {@link CloudPqc#catalog()}; null runs every check. */
+    public PqcScan checks(java.util.List<String> v) { checks = v; return this; }
+    /** pq-* agent ids from {@link CloudPqc#catalog()}. */
+    public PqcScan agents(java.util.List<String> v) { agents = v; return this; }
+    /** The AI agent that runs them (GET /v1/agent/templates); null is the default. */
+    public PqcScan agent(String v) { agent = v; return this; }
+    /** false runs only the agents, not the scan. */
+    public PqcScan validate(boolean v) { validate = v; return this; }
+    /** Gate: the job fails under this score (0-100). */
+    public PqcScan minScore(int v) {
+      if (v < 0 || v > 100) throw new IllegalArgumentException("minScore is 0-100, not " + v);
+      minScore = v;
+      return this;
+    }
+    /** Gate: the job fails when any check fails. */
+    public PqcScan failOnFail(boolean v) { failOnFail = v; return this; }
+    /** Gate: these check ids must pass. */
+    public PqcScan require(java.util.List<String> v) { require = v; return this; }
+
+    Map<String, Object> body() {
+      if (Boolean.FALSE.equals(validate) && (agents == null || agents.isEmpty())) {
+        throw new IllegalArgumentException("a post-quantum job needs the scan (validate) or at least one agent");
+      }
+      Map<String, Object> b = new LinkedHashMap<>();
+      if (repo != null) b.put("repo", repo);
+      if (ref != null) b.put("ref", ref);
+      if (endpoints != null) b.put("endpoints", endpoints);
+      if (checks != null) b.put("checks", checks);
+      if (agents != null) b.put("agents", agents);
+      if (agent != null) b.put("agent", agent);
+      if (validate != null) b.put("validate", validate);
+      Map<String, Object> g = new LinkedHashMap<>();
+      if (minScore != null) g.put("min_score", minScore);
+      if (failOnFail) g.put("fail_on_fail", true);
+      if (require != null && !require.isEmpty()) g.put("require", require);
+      if (!g.isEmpty()) b.put("gate", g);
+      return b;
+    }
+  }
+
   static void checkSleepAfter(Integer s) {
     if (s != null && (s < 0 || s > MAX_SLEEP_AFTER_S)) {
       throw new IllegalArgumentException("sleepAfterS must be from 0 (never) to " + MAX_SLEEP_AFTER_S + ", not " + s);
