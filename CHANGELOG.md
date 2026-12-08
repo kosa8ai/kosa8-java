@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.11.0 - unreleased
+
+- Post-quantum cryptography: `cloud.pqc()` with `catalog()`, `scan(repo, ref, endpoints, agents)` and
+  `scan(CloudOptions.PqcScan)` (checks, agent, validate, gate: `minScore`, `failOnFail`, `require`), `scanRepos` (one
+  program over several repositories), `jobs()`, `job(id)`, `waitFor(id, timeout[, interval])` (`TimeoutException`
+  past the timeout), `cancel`, `report` (Markdown), `program`, `posture`, `attest([share])`, `attestations`,
+  `attestation`, `attestationReport`, `share`, `unshare`, `key` and `verify` (both the Ed25519 and the ML-DSA-65
+  signature). Reports are self-assessments, not certifications; for expert help see
+  https://kosa8.com/post-quantum-migration.
+- `cloud.pqc().services()` lists kosa8's post-quantum services (`item`, `name`, `kind`: `one_time`, `monthly` or
+  `contact`) and `checkoutUrl(item[, code, email])` answers the page that pays for one
+  (`https://app.kosa8.com/pay/service/<item>`, code and email URL-encoded; `enterprise` answers
+  `https://cal.com/kosa8/30min`; an unknown item throws `IllegalArgumentException`). Neither calls the network;
+  prices are at https://kosa8.com/pricing/#pq-services.
+
 ## 0.10.0 - 2026-11-25
 
 - `Kosa8Cloud.builder().build()` with no `apiKey` and no `KOSA8_API_KEY` uses the key `kosa8 login` keeps in `~/.kosa8/cloud.json` (and its `api_url` unless `baseUrl` or `KOSA8_CLOUD_URL` is set). The no-key error names `kosa8 login`.
