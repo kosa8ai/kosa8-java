@@ -168,6 +168,9 @@ public final class CloudSandbox {
     return CloudBackgroundExec.of(Kosa8Cloud.obj(Kosa8Cloud.obj(cloud.request("POST", path, new LinkedHashMap<>())).get("exec")));
   }
 
+  /** Jobs in plain words: {@code box.quick().jobs()}, {@code plan("find my biggest files")}, {@code run(job)}. */
+  public CloudQuick quick() { return new CloudQuick(this); }
+
   /** Its embeds: signed, expiring iframe URLs for its terminal or desktop. */
   public CloudEmbeds embeds() { return new CloudEmbeds(cloud, id()); }
 

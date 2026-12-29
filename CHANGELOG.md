@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.0 - 2026-12-28
+
+- Quick jobs: `box.quick().jobs()` lists what a sandbox can do in plain words, `box.quick().plan("find my biggest files")` turns words into a job, and `box.quick().run(plan, confirmed)` does it and answers with a sentence. A command kosa8 AI wrote runs only with `confirmed` true.
+- Recommendations: `cloud.recommend()`, `cloud.planStart(...)` and `box.quick().next(null)`.
+
 ## 0.10.1 - 2026-12-13
 
 - LICENSE is the plain MIT text, so GitHub and Maven Central detect the licence; the scope note moved to NOTICE. No code changes.
