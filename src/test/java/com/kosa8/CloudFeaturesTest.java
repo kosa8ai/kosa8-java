@@ -34,6 +34,84 @@ public final class CloudFeaturesTest extends ClientTest {
     }
   }
 
+  public void testQuickJobs() throws Exception {
+    Map<String, Object> health = m("id", "health", "title", "Check", "kind", "quick", "command", "df");
+    List<String> ran = new java.util.concurrent.CopyOnWriteArrayList<>();
+    try (CloudTest.Stub stub = new CloudTest.Stub(s -> switch (s.method() + " " + s.path().replace("/v1/sandboxes/sbx_1", "")) {
+      case "GET /quick" -> ok(m("jobs", List.of(health, m("id", "start", "title", "Start", "kind", "serve", "command", "serve")), "suggest", "Start the app"));
+      case "POST /quick" -> ok(m("kind", "command", "drafted", true, "shown", "rm x", "says", "It can delete things.", "job", health));
+      case "POST /exec" -> {
+        ran.add(String.valueOf(((List<?>) ((Map<?, ?>) s.body()).get("cmd")).get(2)));
+        yield ran.size() == 2 ? ok(m("exec", m("id", "bg_1", "state", "running"))) : ok(m("exit", 0L, "stdout", "out", "stderr", ""));
+      }
+      case "GET /exec/bg_1" -> ok(m("exec", m("id", "bg_1", "state", "running")));
+      case "GET /ports" -> ok(m("ports", ran.size() < 2 ? List.of() : List.of(m("port", 3000L))));
+      case "POST /previews" -> ok(m("preview", m("port", 3000L, "url", "https://x.test/")));
+      case "POST /quick/result" -> ok(m("ok", true, "headline", "Yes, it is healthy"));
+      default -> new CloudTest.Answer(404, m("error", "not_found"));
+    })) {
+      CloudQuick q = box(stub).quick();
+      eq("Start the app", q.next(null), "suggestion");
+      CloudQuick.Result r = q.run(q.jobs().get(0));
+      eq("Yes, it is healthy", r.headline(), "headline");
+      eq("out", r.output(), "output");
+      eq("https://x.test/", q.run(q.jobs().get(1)).url(), "page");
+      CloudQuick.Plan p = q.plan("delete x");
+      raises(Kosa8Exception.class, () -> q.run(p, false));
+      eq(2, ran.size(), "a drafted command ran without a yes");
+      check(q.run(p, true).ok(), "confirmed");
+      CloudQuick.Plan help = new CloudQuick.Plan("answer", q.jobs().get(0), false, null, null, "I can check it", null, "Here is what I can do");
+      raises(Kosa8Exception.class, () -> q.run(help, true));
+    }
+  }
+
+  // The right port, a missed poll, long output, no exit code, the audit words.
+  public void testQuickJobEdges() throws Exception {
+    List<Map<?, ?>> ran = new java.util.concurrent.CopyOnWriteArrayList<>();
+    AtomicInteger asked = new AtomicInteger(), said = new AtomicInteger();
+    List<Object> port = new java.util.concurrent.CopyOnWriteArrayList<>();
+    try (CloudTest.Stub stub = new CloudTest.Stub(s -> {
+      String at = s.method() + " " + s.path().replace("/v1/sandboxes/sbx_1", "");
+      if (at.startsWith("GET /exec/bg_1")) {
+        if (at.contains("offset=") || (ran.size() == 2 && asked.get() >= 100)) return ok(m("exec", m("id", "bg_1", "state", "exited", "output", "the end")));
+        if (asked.incrementAndGet() == 1) return new CloudTest.Answer(404, m("error", "not_found"));
+        if (ran.size() == 1) return ok(m("exec", m("id", "bg_1", "state", "running")));
+        asked.set(100);
+        return ok(m("exec", m("id", "bg_1", "state", "exited", "exit", null, "output", null, "output_truncated", true, "output_bytes", 2000000L)));
+      }
+      return switch (at) {
+        case "POST /exec" -> {
+          ran.add((Map<?, ?>) s.body());
+          yield ran.size() < 3 ? ok(m("exec", m("id", "bg_1", "state", "running"))) : ok(m("exit", 0L, "stdout", "out", "stderr", ""));
+        }
+        case "GET /ports" -> ok(m("ports", ran.isEmpty() ? List.of(m("port", 5432L)) : List.of(m("port", 5432L), m("port", 9000L, "loopback", true), m("port", 8080L))));
+        case "POST /previews" -> {
+          port.add(((Map<?, ?>) s.body()).get("port"));
+          yield ok(m("preview", m("port", 8080L, "url", "https://x.test/")));
+        }
+        case "POST /quick/result" -> {
+          said.incrementAndGet();
+          yield new CloudTest.Answer(400, m("error", "bad"));
+        }
+        default -> new CloudTest.Answer(404, m("error", "not_found"));
+      };
+    })) {
+      CloudQuick q = box(stub).quick();
+      java.time.Duration poll = java.time.Duration.ofMillis(1), limit = java.time.Duration.ofSeconds(10);
+      q.run(new CloudQuick.Job("app", "App", "", "serve", null, "serve"), limit, poll);
+      eq("[8080]", port.toString(), "port");
+      CloudQuick.Result r = q.run(new CloudQuick.Job("t", "T", "", "long", null, "x"), limit, poll);
+      check(!r.ok() && r.exitCode() == null, "no exit code is no success and no code");
+      eq("the end", r.output(), "long output is read from its end");
+      eq(0, said.get(), "nothing to word");
+      CloudQuick.Job j = new CloudQuick.Job("words", "delete x", "", "quick", null, "rm x");
+      r = q.run(new CloudQuick.Plan("command", j, true, "rm x", "danger", "", null, null), true);
+      eq("Done", r.headline(), "wording failed, the command did not");
+      eq("delete x", ran.get(2).get("asked"), "asked");
+      eq(true, ran.get(2).get("drafted"), "drafted");
+    }
+  }
+
   public void testSizedCreateSendsEverythingAndWaits() throws Exception {
     AtomicInteger gets = new AtomicInteger();
     try (CloudTest.Stub stub = new CloudTest.Stub(s -> s.method().equals("POST")

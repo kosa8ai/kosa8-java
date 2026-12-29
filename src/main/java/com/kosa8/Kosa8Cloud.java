@@ -283,6 +283,24 @@ public final class Kosa8Cloud {
   /** The running-sandbox limit: how many are active, the limit, and the last request for more. */
   public Map<String, Object> limits() { return obj(request("GET", "/v1/limits", null)); }
 
+  /** What to do next: recommended (each with its reason, from your own use), suggest, and every ready job. Starts nothing. */
+  public Map<String, Object> recommend() { return obj(request("GET", "/v1/start", null)); }
+
+  /** Everything that works by itself (agent tasks, bots, schedules, evals, your own agents), those that need a person first; or one sandbox's, or null for all. */
+  @SuppressWarnings("unchecked")
+  public java.util.List<Map<String, Object>> helpers(String sandboxId) {
+    String q = sandboxId == null ? "" : "?sandbox_id=" + java.net.URLEncoder.encode(sandboxId, java.nio.charset.StandardCharsets.UTF_8);
+    Object l = obj(request("GET", "/v1/helpers" + q, null)).get("helpers");
+    return l instanceof java.util.List<?> x ? (java.util.List<Map<String, Object>>) x : java.util.List.of();
+  }
+
+  /** Plain words, and the name of their file or null, to the calls that do them: needs, create, task. Starts nothing. */
+  public Map<String, Object> planStart(String say, String file) {
+    Map<String, Object> body = new LinkedHashMap<>(Map.of("say", say));
+    if (file != null) body.put("file", file);
+    return obj(request("POST", "/v1/start", body));
+  }
+
   /**
    * Ask kosa8 for a higher running-sandbox limit (maxRunning, with a reason); kosa8 answers the org's owner by
    * email. Answers the request as stored.
